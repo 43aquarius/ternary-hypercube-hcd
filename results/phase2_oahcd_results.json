@@ -1,0 +1,144 @@
+{
+  "models": {
+    "tiiuae/Falcon-E-3B-Instruct": {
+      "calib_stats": {
+        "total_groups": 64,
+        "sel_counts_r1": {
+          "ax1": 1,
+          "hcd_u1": 62,
+          "hcd_c1": 1
+        },
+        "sel_counts_hyb2": {
+          "hcd_u2": 58,
+          "ax4": 6
+        },
+        "sel_counts_err": {
+          "hcd_c1": 2,
+          "hcd_u1": 62
+        }
+      },
+      "ppl": {
+        "wikitext2": {
+          "BF16": 13.5267,
+          "int4": 14.5114,
+          "ax1": 14.2805,
+          "ax4": 13.9755,
+          "hcd_u1": 14.6288,
+          "hcd_u2": 14.7989,
+          "hcd_c1": 14.1894,
+          "hcd_e1": 14.1463,
+          "hcd_e2": 14.1052,
+          "OutAware_HCD_only_r1": 14.6904,
+          "OutAware_r1": 14.6697,
+          "OutAware_Hybrid_r2": 14.768
+        },
+        "c4": {
+          "BF16": 17.1473,
+          "int4": 19.0394,
+          "ax1": 18.1509,
+          "ax4": 17.7383,
+          "hcd_u1": 18.2187,
+          "hcd_u2": 18.2909,
+          "hcd_c1": 17.9772,
+          "hcd_e1": 18.0495,
+          "hcd_e2": 17.9723,
+          "OutAware_HCD_only_r1": 18.115,
+          "OutAware_r1": 18.1167,
+          "OutAware_Hybrid_r2": 18.1985
+        }
+      }
+    },
+    "microsoft/bitnet-b1.58-2B-4T": {
+      "calib_stats": {
+        "total_groups": 60,
+        "sel_counts_r1": {
+          "hcd_u1": 60
+        },
+        "sel_counts_hyb2": {
+          "hcd_u2": 60
+        },
+        "sel_counts_err": {
+          "hcd_u1": 60
+        }
+      },
+      "ppl": {
+        "wikitext2": {
+          "BF16": 24.2841,
+          "int4": 26.2129,
+          "ax1": 26.0538,
+          "ax4": 26.1051,
+          "hcd_u1": 25.5015,
+          "hcd_u2": 25.3903,
+          "hcd_c1": 26.3019,
+          "hcd_e1": 26.3788,
+          "hcd_e2": 26.355,
+          "OutAware_HCD_only_r1": 25.5015,
+          "OutAware_r1": 25.5015,
+          "OutAware_Hybrid_r2": 25.3903
+        },
+        "c4": {
+          "BF16": 24.5521,
+          "int4": 26.2381,
+          "ax1": 26.1591,
+          "ax4": 26.0515,
+          "hcd_u1": 25.9795,
+          "hcd_u2": 25.8271,
+          "hcd_c1": 26.1825,
+          "hcd_e1": 26.4476,
+          "hcd_e2": 26.4069,
+          "OutAware_HCD_only_r1": 25.9795,
+          "OutAware_r1": 25.9795,
+          "OutAware_Hybrid_r2": 25.8271
+        }
+      }
+    },
+    "tiiuae/Falcon-E-1B-Instruct": {
+      "calib_stats": {
+        "total_groups": 48,
+        "sel_counts_r1": {
+          "hcd_c1": 1,
+          "hcd_u1": 47
+        },
+        "sel_counts_hyb2": {
+          "hcd_u2": 46,
+          "hcd_c2": 2
+        },
+        "sel_counts_err": {
+          "hcd_c1": 1,
+          "hcd_u1": 47
+        }
+      },
+      "ppl": {
+        "wikitext2": {
+          "BF16": 15.7075,
+          "int4": 17.693,
+          "ax1": 17.3318,
+          "ax4": 16.5198,
+          "hcd_u1": 16.2688,
+          "hcd_u2": 16.1614,
+          "hcd_c1": 17.2338,
+          "hcd_e1": 17.6835,
+          "hcd_e2": 17.3609,
+          "OutAware_HCD_only_r1": 16.2569,
+          "OutAware_r1": 16.2569,
+          "OutAware_Hybrid_r2": 16.1698
+        },
+        "c4": {
+          "BF16": 19.3945,
+          "int4": 22.2544,
+          "ax1": 21.6806,
+          "ax4": 20.4303,
+          "hcd_u1": 20.1731,
+          "hcd_u2": 20.2091,
+          "hcd_c1": 21.0973,
+          "hcd_e1": 21.3063,
+          "hcd_e2": 21.1001,
+          "OutAware_HCD_only_r1": 20.1776,
+          "OutAware_r1": 20.1776,
+          "OutAware_Hybrid_r2": 20.1888
+        }
+      }
+    }
+  },
+  "elapsed_sec": 2965.78
+}

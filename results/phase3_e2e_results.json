@@ -1,0 +1,151 @@
+{
+  "microbenchmark": {
+    "prefill_2048x2560": {
+      "INT4_only_ms": 0.69246,
+      "AxisSplit_k4_ms": 1.00338,
+      "HCD_r1_ms": 0.86244,
+      "HCD_r2_ms": 1.1475,
+      "BlockHad_b512_ms": 3.24999,
+      "speedup_hcd1_vs_had": 3.77,
+      "speedup_hcd2_vs_had": 2.83
+    },
+    "prefill_4096x2560": {
+      "INT4_only_ms": 1.06208,
+      "AxisSplit_k4_ms": 1.47277,
+      "HCD_r1_ms": 1.65159,
+      "HCD_r2_ms": 2.17846,
+      "BlockHad_b512_ms": 6.43476,
+      "speedup_hcd1_vs_had": 3.9,
+      "speedup_hcd2_vs_had": 2.95
+    },
+    "prefill_2048x3072": {
+      "INT4_only_ms": 0.64649,
+      "AxisSplit_k4_ms": 0.8962,
+      "HCD_r1_ms": 0.98083,
+      "HCD_r2_ms": 1.37445,
+      "BlockHad_b512_ms": 3.88605,
+      "speedup_hcd1_vs_had": 3.96,
+      "speedup_hcd2_vs_had": 2.83
+    },
+    "decode_1x2560": {
+      "INT4_only_ms": 0.0909,
+      "AxisSplit_k4_ms": 0.19612,
+      "HCD_r1_ms": 0.18345,
+      "HCD_r2_ms": 0.18995,
+      "BlockHad_b512_ms": 0.57953,
+      "speedup_hcd1_vs_had": 3.16,
+      "speedup_hcd2_vs_had": 3.05
+    },
+    "decode_8x2560": {
+      "INT4_only_ms": 0.08236,
+      "AxisSplit_k4_ms": 0.17691,
+      "HCD_r1_ms": 0.17213,
+      "HCD_r2_ms": 0.20805,
+      "BlockHad_b512_ms": 0.68085,
+      "speedup_hcd1_vs_had": 3.96,
+      "speedup_hcd2_vs_had": 3.27
+    },
+    "decode_1x3072": {
+      "INT4_only_ms": 0.10152,
+      "AxisSplit_k4_ms": 0.18824,
+      "HCD_r1_ms": 0.16686,
+      "HCD_r2_ms": 0.16994,
+      "BlockHad_b512_ms": 0.56126,
+      "speedup_hcd1_vs_had": 3.36,
+      "speedup_hcd2_vs_had": 3.3
+    }
+  },
+  "models": {
+    "tiiuae/Falcon-E-3B-Instruct": {
+      "val_scores": {
+        "ax4": 16.4379,
+        "hcd_u2": 17.4649,
+        "hcd_c2": 16.5997,
+        "hcd_e2": 16.5761,
+        "hcd_ue2": 16.9026
+      },
+      "val_winner": "ax4",
+      "wikitext2": {
+        "BF16": 13.5267,
+        "int4": 14.5114,
+        "ax1": 14.2805,
+        "ax4": 13.9755,
+        "hcd_u2": 14.7989,
+        "hcd_c2": 14.0974,
+        "hcd_e2": 14.1052,
+        "hcd_ue2": 14.3723
+      },
+      "c4": {
+        "BF16": 17.1473,
+        "int4": 19.0394,
+        "ax1": 18.1509,
+        "ax4": 17.7383,
+        "hcd_u2": 18.2909,
+        "hcd_c2": 18.029,
+        "hcd_e2": 17.9723,
+        "hcd_ue2": 17.8808
+      }
+    },
+    "microsoft/bitnet-b1.58-2B-4T": {
+      "val_scores": {
+        "ax4": 31.4685,
+        "hcd_u2": 30.6096,
+        "hcd_c2": 32.5006,
+        "hcd_e2": 32.4777,
+        "hcd_ue2": 31.3608
+      },
+      "val_winner": "hcd_u2",
+      "wikitext2": {
+        "BF16": 24.2841,
+        "int4": 26.2129,
+        "ax1": 26.0538,
+        "ax4": 26.1051,
+        "hcd_u2": 25.3903,
+        "hcd_c2": 26.3319,
+        "hcd_e2": 26.355,
+        "hcd_ue2": 25.7876
+      },
+      "c4": {
+        "BF16": 24.5521,
+        "int4": 26.2381,
+        "ax1": 26.1591,
+        "ax4": 26.0515,
+        "hcd_u2": 25.8271,
+        "hcd_c2": 26.3692,
+        "hcd_e2": 26.4069,
+        "hcd_ue2": 25.7814
+      }
+    },
+    "tiiuae/Falcon-E-1B-Instruct": {
+      "val_scores": {
+        "ax4": 19.1223,
+        "hcd_u2": 18.7683,
+        "hcd_c2": 20.1417,
+        "hcd_e2": 20.1562,
+        "hcd_ue2": 18.6012
+      },
+      "val_winner": "hcd_ue2",
+      "wikitext2": {
+        "BF16": 15.7075,
+        "int4": 17.693,
+        "ax1": 17.3318,
+        "ax4": 16.5198,
+        "hcd_u2": 16.1614,
+        "hcd_c2": 17.5362,
+        "hcd_e2": 17.3609,
+        "hcd_ue2": 16.185
+      },
+      "c4": {
+        "BF16": 19.3945,
+        "int4": 22.2544,
+        "ax1": 21.6806,
+        "ax4": 20.4303,
+        "hcd_u2": 20.2091,
+        "hcd_c2": 21.0455,
+        "hcd_e2": 21.1001,
+        "hcd_ue2": 20.0744
+      }
+    }
+  },
+  "elapsed_sec": 2438.07
+}

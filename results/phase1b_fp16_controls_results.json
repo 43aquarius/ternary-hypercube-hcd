@@ -1,0 +1,473 @@
+{
+  "models": {
+    "tiiuae/Falcon3-1B-Instruct": {
+      "mechanism": {
+        "L2": {
+          "erank": 1.31,
+          "sv1_frac": 0.9721,
+          "eff_support_v1": 2.22,
+          "top8_abs_v1": [
+            0.7069,
+            0.669,
+            0.0706,
+            0.0654,
+            0.0442,
+            0.0436,
+            0.0421,
+            0.0382
+          ],
+          "cos_v1_prose_code": 0.9997,
+          "principal_cos_2d": [
+            0.9997,
+            0.3515
+          ],
+          "principal_cos_4d": [
+            0.9997,
+            0.4259,
+            0.1233,
+            0.0085
+          ],
+          "top_sink_tokens_prose": [
+            [
+              "The",
+              2470.8
+            ],
+            [
+              "In",
+              2395.5
+            ],
+            [
+              "Statistical",
+              2373.6
+            ],
+            [
+              "During",
+              2361.5
+            ],
+            [
+              "Photos",
+              2186.6
+            ],
+            [
+              "Modern",
+              2094.1
+            ]
+          ],
+          "weight_alignment": {
+            "down_proj_top16_nonzero_frac": 1.0,
+            "down_proj_rand16_nonzero_frac": 1.0,
+            "down_proj_top16_signed_row_cos": 0.0237,
+            "down_proj_rand16_abs_row_cos": 0.0117,
+            "down_proj_top16_row_l2": 5.1272,
+            "down_proj_rand16_row_l2": 5.035
+          }
+        },
+        "L12": {
+          "erank": 2.04,
+          "sv1_frac": 0.9161,
+          "eff_support_v1": 2.13,
+          "top8_abs_v1": [
+            0.7154,
+            0.6746,
+            0.0454,
+            0.0414,
+            0.0409,
+            0.0408,
+            0.0371,
+            0.0349
+          ],
+          "cos_v1_prose_code": 0.9995,
+          "principal_cos_2d": [
+            0.9997,
+            0.4966
+          ],
+          "principal_cos_4d": [
+            0.9997,
+            0.5196,
+            0.2101,
+            0.0007
+          ],
+          "top_sink_tokens_prose": [
+            [
+              "The",
+              3227.7
+            ],
+            [
+              "In",
+              3169.0
+            ],
+            [
+              "Statistical",
+              3146.7
+            ],
+            [
+              "During",
+              3123.4
+            ],
+            [
+              "Photos",
+              2979.1
+            ],
+            [
+              "Modern",
+              2880.1
+            ]
+          ],
+          "weight_alignment": {
+            "down_proj_top16_nonzero_frac": 1.0,
+            "down_proj_rand16_nonzero_frac": 1.0,
+            "down_proj_top16_signed_row_cos": 0.0066,
+            "down_proj_rand16_abs_row_cos": 0.0117,
+            "down_proj_top16_row_l2": 5.0361,
+            "down_proj_rand16_row_l2": 5.0642
+          }
+        }
+      },
+      "fam_summary": {
+        "qkv_in": {
+          "mean_sv1": 0.356,
+          "mean_eff_sup": 3.25,
+          "hcd1_over_raw_mse": 0.1694,
+          "ax1_over_raw_mse": 0.4622,
+          "ax4_over_raw_mse": 0.2149
+        },
+        "gu_in": {
+          "mean_sv1": 0.388,
+          "mean_eff_sup": 2.61,
+          "hcd1_over_raw_mse": 0.1244,
+          "ax1_over_raw_mse": 0.372,
+          "ax4_over_raw_mse": 0.1868
+        },
+        "o_proj": {
+          "mean_sv1": 0.229,
+          "mean_eff_sup": 146.02,
+          "hcd1_over_raw_mse": 0.7318,
+          "ax1_over_raw_mse": 0.9454,
+          "ax4_over_raw_mse": 0.8359
+        }
+      },
+      "wikitext2_ppl": {
+        "BF16_baseline": 16.4951,
+        "A48_INT4_absmax": 4408.7748,
+        "A48_AxisSplit_k1": 63.028,
+        "A48_AxisSplit_k4": 21.9109,
+        "A48_HCD_r1": 19.2591,
+        "A48_HCD_r2": 19.0874,
+        "A48_HCD_r4": 21.438
+      }
+    },
+    "HuggingFaceTB/SmolLM2-1.7B-Instruct": {
+      "mechanism": {
+        "L1": {
+          "erank": 1.07,
+          "sv1_frac": 0.9934,
+          "eff_support_v1": 1.09,
+          "top8_abs_v1": [
+            0.9781,
+            0.1957,
+            0.0647,
+            0.0167,
+            0.0143,
+            0.0103,
+            0.0086,
+            0.0078
+          ],
+          "cos_v1_prose_code": 1.0,
+          "principal_cos_2d": [
+            1.0,
+            0.9359
+          ],
+          "principal_cos_4d": [
+            1.0,
+            0.9721,
+            0.9048,
+            0.2575
+          ],
+          "top_sink_tokens_prose": [
+            [
+              ",",
+              2702.1
+            ],
+            [
+              ",",
+              2636.6
+            ],
+            [
+              " the",
+              2622.6
+            ],
+            [
+              " the",
+              2468.7
+            ],
+            [
+              " the",
+              2457.0
+            ],
+            [
+              ".",
+              2455.4
+            ]
+          ],
+          "weight_alignment": {
+            "down_proj_top16_nonzero_frac": 1.0,
+            "down_proj_rand16_nonzero_frac": 1.0,
+            "down_proj_top16_signed_row_cos": 0.0172,
+            "down_proj_rand16_abs_row_cos": 0.0096,
+            "down_proj_top16_row_l2": 11.2277,
+            "down_proj_rand16_row_l2": 9.4616
+          }
+        },
+        "L6": {
+          "erank": 1.56,
+          "sv1_frac": 0.9511,
+          "eff_support_v1": 1.1,
+          "top8_abs_v1": [
+            0.9756,
+            0.1936,
+            0.0939,
+            0.0207,
+            0.0165,
+            0.0151,
+            0.0132,
+            0.0111
+          ],
+          "cos_v1_prose_code": 0.9998,
+          "principal_cos_2d": [
+            0.9998,
+            0.403
+          ],
+          "principal_cos_4d": [
+            0.9998,
+            0.4573,
+            0.2122,
+            0.124
+          ],
+          "top_sink_tokens_prose": [
+            [
+              ",",
+              2649.8
+            ],
+            [
+              ",",
+              2584.3
+            ],
+            [
+              " the",
+              2571.0
+            ],
+            [
+              " the",
+              2417.2
+            ],
+            [
+              " the",
+              2405.5
+            ],
+            [
+              ".",
+              2404.0
+            ]
+          ],
+          "weight_alignment": {
+            "down_proj_top16_nonzero_frac": 1.0,
+            "down_proj_rand16_nonzero_frac": 1.0,
+            "down_proj_top16_signed_row_cos": 0.0029,
+            "down_proj_rand16_abs_row_cos": 0.0116,
+            "down_proj_top16_row_l2": 8.804,
+            "down_proj_rand16_row_l2": 10.0094
+          }
+        }
+      },
+      "fam_summary": {
+        "qkv_in": {
+          "mean_sv1": 0.523,
+          "mean_eff_sup": 3.5,
+          "hcd1_over_raw_mse": 0.4545,
+          "ax1_over_raw_mse": 0.8441,
+          "ax4_over_raw_mse": 0.4587
+        },
+        "gu_in": {
+          "mean_sv1": 0.17,
+          "mean_eff_sup": 7.57,
+          "hcd1_over_raw_mse": 0.3409,
+          "ax1_over_raw_mse": 0.6704,
+          "ax4_over_raw_mse": 0.3866
+        },
+        "o_proj": {
+          "mean_sv1": 0.184,
+          "mean_eff_sup": 42.19,
+          "hcd1_over_raw_mse": 0.7208,
+          "ax1_over_raw_mse": 0.866,
+          "ax4_over_raw_mse": 0.756
+        }
+      },
+      "wikitext2_ppl": {
+        "BF16_baseline": 14.1188,
+        "A48_INT4_absmax": 139165920999.9607,
+        "A48_AxisSplit_k1": 15296032365.182,
+        "A48_AxisSplit_k4": 572.3694,
+        "A48_HCD_r1": 55767102.8428,
+        "A48_HCD_r2": 311.2689,
+        "A48_HCD_r4": 76.8337
+      }
+    },
+    "Qwen/Qwen2.5-1.5B-Instruct": {
+      "mechanism": {
+        "L2": {
+          "erank": 1.01,
+          "sv1_frac": 0.9995,
+          "eff_support_v1": 4.28,
+          "top8_abs_v1": [
+            0.5998,
+            0.478,
+            0.4312,
+            0.3596,
+            0.123,
+            0.1091,
+            0.0943,
+            0.0938
+          ],
+          "cos_v1_prose_code": 0.9998,
+          "principal_cos_2d": [
+            0.9998,
+            0.0549
+          ],
+          "principal_cos_4d": [
+            0.9999,
+            0.2455,
+            0.0819,
+            0.0128
+          ],
+          "top_sink_tokens_prose": [
+            [
+              "Arch",
+              11427.3
+            ],
+            [
+              "Modern",
+              11402.2
+            ],
+            [
+              "Plate",
+              11286.2
+            ],
+            [
+              "During",
+              11211.3
+            ],
+            [
+              "Photos",
+              11157.0
+            ],
+            [
+              "In",
+              11104.1
+            ]
+          ],
+          "weight_alignment": {
+            "down_proj_top16_nonzero_frac": 0.9999,
+            "down_proj_rand16_nonzero_frac": 1.0,
+            "down_proj_top16_signed_row_cos": -0.0129,
+            "down_proj_rand16_abs_row_cos": 0.0099,
+            "down_proj_top16_row_l2": 2.3047,
+            "down_proj_rand16_row_l2": 2.5332
+          }
+        },
+        "L14": {
+          "erank": 1.01,
+          "sv1_frac": 0.9991,
+          "eff_support_v1": 4.27,
+          "top8_abs_v1": [
+            0.5997,
+            0.4774,
+            0.4328,
+            0.3606,
+            0.1244,
+            0.1098,
+            0.095,
+            0.0947
+          ],
+          "cos_v1_prose_code": 0.9998,
+          "principal_cos_2d": [
+            0.9999,
+            0.0378
+          ],
+          "principal_cos_4d": [
+            0.9999,
+            0.5199,
+            0.3494,
+            0.0745
+          ],
+          "top_sink_tokens_prose": [
+            [
+              "Arch",
+              11910.1
+            ],
+            [
+              "Modern",
+              11885.0
+            ],
+            [
+              "Plate",
+              11781.3
+            ],
+            [
+              "During",
+              11694.8
+            ],
+            [
+              "Photos",
+              11646.2
+            ],
+            [
+              "In",
+              11588.0
+            ]
+          ],
+          "weight_alignment": {
+            "down_proj_top16_nonzero_frac": 1.0,
+            "down_proj_rand16_nonzero_frac": 1.0,
+            "down_proj_top16_signed_row_cos": -0.0024,
+            "down_proj_rand16_abs_row_cos": 0.0145,
+            "down_proj_top16_row_l2": 2.7611,
+            "down_proj_rand16_row_l2": 2.5598
+          }
+        }
+      },
+      "fam_summary": {
+        "qkv_in": {
+          "mean_sv1": 0.259,
+          "mean_eff_sup": 8.53,
+          "hcd1_over_raw_mse": 0.5934,
+          "ax1_over_raw_mse": 0.8279,
+          "ax4_over_raw_mse": 0.5541
+        },
+        "gu_in": {
+          "mean_sv1": 0.317,
+          "mean_eff_sup": 7.5,
+          "hcd1_over_raw_mse": 0.3507,
+          "ax1_over_raw_mse": 0.766,
+          "ax4_over_raw_mse": 0.4535
+        },
+        "o_proj": {
+          "mean_sv1": 0.269,
+          "mean_eff_sup": 56.97,
+          "hcd1_over_raw_mse": 0.6291,
+          "ax1_over_raw_mse": 0.9079,
+          "ax4_over_raw_mse": 0.817
+        }
+      },
+      "wikitext2_ppl": {
+        "BF16_baseline": 14.6719,
+        "A48_INT4_absmax": 3092.3367,
+        "A48_AxisSplit_k1": 761.0993,
+        "A48_AxisSplit_k4": 106.0187,
+        "A48_HCD_r1": 84.7519,
+        "A48_HCD_r2": 46.7356,
+        "A48_HCD_r4": 29.1144
+      }
+    }
+  },
+  "elapsed_sec": 849.56
+}

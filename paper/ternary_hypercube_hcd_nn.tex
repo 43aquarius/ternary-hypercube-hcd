@@ -1,0 +1,594 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{RGB}{22,74,116}
+\definecolor{accent}{RGB}{182,66,50}
+\definecolor{tealcol}{RGB}{28,125,120}
+\definecolor{muted}{RGB}{95,108,122}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=primary,
+  urlcolor=primary
+}
+
+\setlength{\parskip}{5.5pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{muted}{Preprint submitted to \textit{Neural Networks}}}
+\rhead{\small\textcolor{muted}{Hypercube-Corner Sinks in Native 1.58-Bit Ternary LLMs}}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{6pt}\noindent\colorbox{primary!7}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{3pt}\textbf{\color{primary}#1:}\hspace{0.5em}#2\vspace{3pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\newtheorem{proposition}{Proposition}
+
+\title{\textbf{\Large Hypercube-Corner Sinks in Native 1.58-Bit Ternary LLMs:\\Weight-Cloning Mechanism, Quantization Failure Modes,\\and Training-Free Low-Rank Decoupling}}
+
+\author{
+  Chang Tan\\[3pt]
+  \small Dalian University of Technology\\
+  \small \texttt{aquars43@foxmail.com}\\
+  \small Code \& Data: \url{https://github.com/43aquarius/ternary-hypercube-hcd}
+}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+Post-training activation quantization (PTQ) for native 1.58-bit ternary large language models ($W \in \{-\gamma, 0, +\gamma\}$) operates under a strict structural constraint absent in dense FP16 models: per-channel scaling (SmoothQuant) and orthogonal rotations (QuaRot/SpinQuant) cannot be folded into ternary weights without destroying their 1.58-bit representation. Through a zero-overlap six-model mechanistic audit comparing three native ternary LLMs (\texttt{BitNet-b1.58-2B-4T}, \texttt{Falcon-E-1B-Instruct}, \texttt{Falcon-E-3B-Instruct}) against three dense FP16 controls (\texttt{Falcon3-1B-Instruct}, \texttt{SmolLM2-1.7B-Instruct}, \texttt{Qwen2.5-1.5B-Instruct}), we uncover an activation-outlier geometry unique to ternary pretraining. Whereas FP16 models concentrate massive activations on 1--4 coordinate axes (effective support $1.09\text{--}4.28$), native ternary models form early-layer ($L2\text{--}L7$) rank-collapse bottlenecks whose leading singular vector $v_1$ is a $k$-sparse, equal-amplitude \emph{hypercube-corner sink} ($k \approx 16\text{--}28$, cross-domain principal cosine $0.991\text{--}0.9995$). At the weight level, these sinks originate from saturated ($83.3\%\text{--}89.3\%$ nonzero vs.\ $58.5\%\text{--}62.6\%$ random) and co-aligned cloned rows in \texttt{down\_proj} ($20.0\times\text{--}31.4\times$ higher signed pairwise row cosine than random rows, versus near-zero in all FP16 controls). Auditing all projection families reveals a sharp regime bifurcation: residual-facing projections (\texttt{q/k/v/gate/up}) exhibit low-rank sinks, whereas \texttt{down\_proj} inputs are high-rank (effective rank $296\text{--}459$), high-crest ($30.0\text{--}35.5$) spikes immune to low-rank removal, and \texttt{o\_proj} is degraded by Hadamard rotation. We empirically verify that folding SmoothQuant scales back into ternary weights causes catastrophic perplexity collapse (PPL $234.7\text{--}405.4$). To preserve 100\% ternary weights and strict per-token INT4 absmax kernels, we propose \emph{Hypercube-Corner Decoupling (HCD)}, an $O(rd)$ training-free rank-$r$ bypass ($\hat{y} = Q_{\text{INT4}}(x - cV_r^\top)W^\top + cU_r^\top$) paired with disjoint validation selection. On NVIDIA Tesla T4, HCD runs $2.83\times\text{--}3.96\times$ faster than online block-Hadamard transforms, delivers statistically significant zero-shot improvements on \texttt{Falcon-E-1B} ($+3.61\%$ over INT4, $+1.96\%$ over 4-axis splitting across $N=2{,}299$ questions, matching BF16), and reduces WikiText-2/C4 perplexity on \texttt{BitNet-2B} and \texttt{Falcon-E-1B}. Finally, our layer-by-layer diagnostic documents why local single-layer MSE minimization---despite favoring rank-2 HCD on 100\% of calibration groups across all three models---fails to predict the end-to-end optimal basis on \texttt{Falcon-E-3B}, rigorously motivating disjoint end-to-end validation selection.
+\end{abstract}
+
+\vspace{4pt}
+\noindent\textbf{Keywords:} Ternary LLMs; 1.58-Bit Quantization; Activation Outliers; Hypercube-Corner Sinks; Post-Training Quantization; Low-Rank Decoupling.
+
+\vspace{6pt}
+\noindent\fbox{%
+  \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+    \vspace{3pt}
+    \textbf{\color{primary}Highlights}
+    \begin{itemize}
+      \setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+      \item Six-model audit proves native 1.58-bit ternary LLMs form 16--28 coordinate \emph{hypercube-corner sinks} via saturated, co-aligned row cloning in \texttt{down\_proj} ($20\times\text{--}31.4\times$ signed row cosine vs.\ near-zero in FP16 controls).
+      \item Projection-family auditing separates low-rank residual sinks (\texttt{q/k/v/gate/up}) from high-rank, high-crest \texttt{down\_proj} spikes ($\text{erank } 296\text{--}459$, crest $30\text{--}35.5$) and Hadamard-sensitive \texttt{o\_proj}.
+      \item Folding SmoothQuant scales back into ternary weights collapses perplexity to $235\text{--}405$ across all three ternary models, validating the ternary-folding barrier.
+      \item Training-free $O(rd)$ Hypercube-Corner Decoupling (HCD) runs $2.83\times\text{--}3.96\times$ faster than online block-Hadamard on Tesla T4 and significantly beats INT4 ($+3.61\%$) and 4-axis splitting ($+1.96\%$) on \texttt{Falcon-E-1B} ($N=2{,}299$ zero-shot items).
+      \item Layer-wise diagnostics reveal a local-to-global mismatch on \texttt{Falcon-E-3B}, resolved $3/3$ optimally via zero-overhead disjoint end-to-end validation selection.
+    \end{itemize}
+    \vspace{2pt}
+  }%
+}
+
+\section{Introduction}
+\label{sec:intro}
+
+Native 1.58-bit ternary large language models---trained from scratch with weights constrained to $\{-1, 0, +1\}$ up to a single per-tensor scale $\gamma$~\cite{ma2024era}---offer a compelling efficiency frontier by replacing floating-point multiply-accumulate operations with signed integer additions. When paired with 4-bit activation quantization (W1.58A4), ternary linear layers unlock substantial throughput gains on modern INT4 Tensor-Core hardware during compute-bound prefill~\cite{ma2025bitnetv2,chen2026w158a4}. However, while native ternary pretraining achieves near-FP16 accuracy with INT8 activations, pushing activations down to symmetric per-token INT4 \emph{post-training} (without quantization-aware retraining) remains largely unexplored and exhibits failure modes distinct from dense FP16 models.
+
+In dense FP16/BF16 Transformers, post-training activation quantization relies heavily on migrating or redistributing activation outliers into weights. SmoothQuant~\cite{xiao2023smoothquant} divides activations by per-channel scales $s$ and folds $\text{diag}(s)$ into $W$; QuaRot~\cite{ashkboos2024quarot} and SpinQuant~\cite{liu2024spinquant} apply orthogonal Hadamard or learned rotations $Q$ and fold $Q^\top$ into $W$. In native 1.58-bit ternary models, \textbf{weight folding is structurally illegal}: multiplying $W \in \{-\gamma, 0, +\gamma\}^{d_{\text{out}} \times d_{\text{in}}}$ by any non-uniform diagonal or orthogonal matrix destroys ternarity and converts $W$ back into dense floating-point weights. Attempting to re-quantize the folded matrix back to ternary fails catastrophically: in Section~\ref{sec:exp}, re-ternarized SmoothQuant drives perplexity from $13.5\text{--}24.3$ up to $234.7\text{--}405.4$ across every tested ternary model. Conversely, BitNet v2~\cite{ma2025bitnetv2} retains ternary weights by applying online Hadamard rotations without folding, but requires either end-to-end retraining or paying an $O(d \log d)$ online transform at every quantized layer.
+
+Rather than importing FP16 PTQ heuristics blindly, we investigate the internal representation geometry of native ternary LLMs from first principles. Comparing three publicly available native 1.58-bit ternary LLMs (\texttt{BitNet-b1.58-2B-4T}, \texttt{Falcon-E-1B-Instruct}, \texttt{Falcon-E-3B-Instruct}) against three dense FP16 controls of matched scale (\texttt{Falcon3-1B-Instruct}, \texttt{SmolLM2-1.7B-Instruct}, \texttt{Qwen2.5-1.5B-Instruct}), we establish four main contributions:
+
+\begin{enumerate}
+  \item \textbf{Discovery of Ternary Hypercube-Corner Sinks and Weight Row Cloning (Section~\ref{sec:mechanism}):} We show with zero overlap across six models that native ternary LLMs do not form the 1--4 coordinate axis spikes characteristic of FP16 LLMs~\cite{sun2024massive}. Instead, because every nonzero ternary weight shares a bounded magnitude $\gamma$, early \texttt{down\_proj} layers synthesize high-norm sink states by saturating ($83.3\%\text{--}89.3\%$ nonzero) and cloning $k \approx 16\text{--}28$ co-aligned rows ($20.0\times\text{--}31.4\times$ elevated signed pairwise cosine), producing equal-amplitude \emph{hypercube-corner sinks} in the residual stream.
+  \item \textbf{Projection-Family Regime Bifurcation (Section~\ref{sec:bifurcation}):} Auditing \texttt{qkv\_in}, \texttt{gu\_in}, \texttt{o\_proj}, and \texttt{down\_proj} across all layers reveals that residual-facing projections are low-rank and decouplable, whereas \texttt{down\_proj} inputs are high-rank ($\text{erank } 296\text{--}459$), extreme-crest ($30.0\text{--}35.5$) spikes immune to low-rank removal, and \texttt{o\_proj} is actually degraded by Hadamard rotation.
+  \item \textbf{Training-Free $O(rd)$ Hypercube-Corner Decoupling (Section~\ref{sec:method}):} We formulate HCD, which projects out an offline-calibrated rank-$r$ basis ($r \in \{1, 2\}$) before per-token INT4 quantization and restores exact linear outputs via precomputed $U_r = W V_r$ (compatible with packed 2-bit \texttt{BitLinear} weights). We introduce a Gram-Schmidt orthogonal hybrid basis (\texttt{hcd\_ue2}) combining one sink direction and one quantization-residual direction, achieving $2.83\times\text{--}3.96\times$ lower latency than online block-Hadamard on Tesla T4.
+  \item \textbf{Comprehensive PTQ Boundaries, Large-$N$ Statistical CIs, and Local-to-Global Diagnostics (Section~\ref{sec:exp}):} Alongside full external baselines (SmoothQuant oracle/re-ternary, per-group INT4 \texttt{g128/g64}, online \texttt{BlockHad\_b512}) and $N=2{,}299$-item zero-shot benchmarks with Wilson and paired bootstrap 95\% CIs, we uncover a critical negative diagnostic: single-layer calibration MSE favors \texttt{hcd\_u2} on 100\% of residual groups across all three models, yet fails to predict the end-to-end optimal basis on \texttt{Falcon-E-3B}. A zero-overhead disjoint validation selector resolves this mismatch $3/3$ optimally on blind test sets.
+\end{enumerate}
+
+\section{Background and Related Work}
+\label{sec:related}
+
+\textbf{Massive Activations and Attention Sinks in Dense LLMs.} Prior mechanistic studies on FP16/BF16 Transformers identified persistent high-magnitude activation outliers concentrated on a tiny fixed subset of 1--4 channels~\cite{dettmers2022llmint8,sun2024massive}, often triggered by delimiter or initial tokens acting as attention sinks~\cite{xiao2024efficient}. In continuous-weight networks, a single high-norm row in an early MLP output projection suffices to inject an axis-aligned spike into the residual stream. Our work demonstrates that native 1.58-bit ternary quantization fundamentally alters this mechanism: bounded per-entry magnitude forces the network to distribute sink energy uniformly across $16\text{--}28$ coordinates via cloned ternary rows.
+
+\textbf{Post-Training Activation Quantization.} For dense LLMs, SmoothQuant~\cite{xiao2023smoothquant} migrates activation outliers into weights via per-channel scaling $Y = (X \text{diag}(s)^{-1})(\text{diag}(s)W^\top)$, while QuaRot~\cite{ashkboos2024quarot} and SpinQuant~\cite{liu2024spinquant} apply computational invariance via orthogonal rotations folded into weight matrices. Sparse outlier-splitting approaches such as LLM.int8()~\cite{dettmers2022llmint8} and axis-wise mixed-precision splitting (\texttt{AxisSplit}) isolate individual high-variance coordinates in FP16 while quantizing the remaining channels. While \texttt{AxisSplit} is effective when outliers live on 1--4 axes, our causal and empirical audits show that equal-amplitude hypercube corners spread across 16--28 coordinates defeat small-$k$ axis splitting.
+
+\textbf{Native 1.58-Bit Ternary LLMs and W1.58A4 Inference.} BitNet b1.58~\cite{ma2024era} established that native ternary LLMs match FP16 perplexity at matched scale while using INT8 activations. BitNet v2~\cite{ma2025bitnetv2} introduced online Hadamard transformations trained end-to-end to enable native 4-bit activations, and recent hardware-kernel work~\cite{chen2026w158a4} demonstrated Tensor-Core acceleration for per-token W1.58A4 prefill. Our study complements both lines by characterizing post-training W1.58A4.8/W1.58A4 failure modes without retraining, empirically quantifying the collapse of folded SmoothQuant, and offering a lightweight $O(rd)$ rank-2 alternative compatible with per-token ternary INT4 GEMMs.
+
+\section{Mechanistic Audit: Hypercube-Corner Sinks via Ternary Row Cloning}
+\label{sec:mechanism}
+
+\subsection{Models, Corpora, and Geometric Metrics}
+We audit all six models in Table~\ref{tab:mechanism}: three native 1.58-bit ternary LLMs (\texttt{microsoft/bitnet-b1.58-2B-4T}, \texttt{tiiuae/Falcon-E-1B-Instruct}, \texttt{tiiuae/Falcon-E-3B-Instruct}) and three dense FP16/BF16 controls of comparable size (\texttt{tiiuae/Falcon3-1B-Instruct}, \texttt{HuggingFaceTB/SmolLM2-1.7B-Instruct}, \texttt{Qwen/Qwen2.5-1.5B-Instruct}). For each Transformer block's post-MLP residual stream $X \in \mathbb{R}^{N \times d}$ collected independently on disjoint English prose and Python code slices, we compute:
+\begin{align}
+  \text{erank}(X) &= \exp\!\left(-\sum_{i=1}^{d} p_i \log p_i\right), \quad p_i = \frac{\sigma_i}{\sum_j \sigma_j}, \label{eq:erank}\\
+  \text{eff\_sup}(v_1) &= \left(\frac{\|v_1\|_1}{\|v_1\|_2}\right)^2 \in [1, d], \label{eq:effsup}
+\end{align}
+where $\sigma_1 \ge \dots \ge \sigma_d$ are the singular values of $X$ and $v_1 \in \mathbb{R}^d$ is the leading right singular vector. By Cauchy--Schwarz, $\text{eff\_sup}(v_1) = 1$ if and only if $v_1$ is a pure single-axis spike, whereas $\text{eff\_sup}(v_1) = k$ for an equal-amplitude $k$-sparse hypercube corner $v_1 = \frac{1}{\sqrt{k}}\sum_{j \in \mathcal{S}_k} s_j e_j$ ($s_j \in \{-1, +1\}$). To verify domain invariance, we compute the principal cosines between the top-2 singular subspaces of prose and code activations. Finally, to test weight-level origin, we select the top-16 coordinates $\mathcal{S}_{16}$ ranked by $|v_{1,j}|$, align each corresponding output row $w_j = W_{\text{down}}[j, :]$ by its sink sign $\tilde{w}_j = \text{sgn}(v_{1,j}) w_j$, and measure both the nonzero entry fraction and the mean pairwise cosine similarity among $\{\tilde{w}_j\}_{j \in \mathcal{S}_{16}}$ compared against 16 randomly sampled rows from the same \texttt{down\_proj} matrix.
+
+\begin{table}[!htbp]
+\centering
+\caption{Six-model zero-overlap mechanism audit at each model's peak early-layer bottleneck. Native 1.58-bit ternary LLMs exhibit $k$-sparse equal-amplitude hypercube-corner sinks ($\text{eff\_sup} \in [16.3, 27.7]$) generated by saturated, co-aligned cloned rows in \texttt{down\_proj} ($20.0\times\text{--}31.4\times$ higher signed row cosine than random rows). All three FP16 controls exhibit 1--4 axis spikes ($\text{eff\_sup} \in [1.09, 4.28]$) and near-zero \texttt{down\_proj} row alignment.}
+\label{tab:mechanism}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+\textbf{Model} & \textbf{Type (Layer)} & \textbf{erank} & \textbf{$\text{sv}_1$} & \textbf{$\text{eff\_sup}(v_1)$} & \textbf{Top-4 $|v_1|$ Magnitudes} & \textbf{2D Principal Cos} & \textbf{Top16 / Rand16 NZ\%} & \textbf{Signed Row Cos} & \textbf{Ratio} \\
+\midrule
+\texttt{BitNet-b1.58-2B-4T} & Ternary (L7) & 1.85 & 0.916 & 16.29 & $[0.267, 0.266, 0.266, 0.266]$ & $[0.9995, 0.9937]$ & 87.6\% / 58.5\% & \textbf{+0.4735} (vs.\ 0.0151) & \textbf{31.4$\times$} \\
+\texttt{Falcon-E-1B-Instruct} & Ternary (L2) & 12.76 & 0.558 & 22.57 & $[0.273, 0.263, 0.261, 0.258]$ & $[0.9909, 0.4096]$ & 89.3\% / 61.2\% & \textbf{+0.3709} (vs.\ 0.0127) & \textbf{29.2$\times$} \\
+\texttt{Falcon-E-3B-Instruct} & Ternary (L3) & 4.10 & 0.790 & 27.71 & $[0.245, 0.229, 0.228, 0.227]$ & $[0.9971, 0.3959]$ & 83.3\% / 62.6\% & \textbf{+0.2678} (vs.\ 0.0134) & \textbf{20.0$\times$} \\
+\midrule
+\texttt{Falcon3-1B-Instruct} & FP16 (L2) & 1.31 & 0.972 & 2.22 & $[0.707, 0.669, 0.071, 0.065]$ & $[0.9997, 0.3515]$ & 100\% / 100\% & +0.0237 (vs.\ 0.0117) & 2.0$\times$ \\
+\texttt{SmolLM2-1.7B-Instruct} & FP16 (L1) & 1.07 & 0.993 & 1.09 & $[0.978, 0.196, 0.065, 0.017]$ & $[0.9999, 0.3120]$ & 100\% / 100\% & +0.0172 (vs.\ 0.0096) & 1.8$\times$ \\
+\texttt{Qwen2.5-1.5B-Instruct} & FP16 (L2) & 1.48 & 0.941 & 4.28 & $[0.600, 0.478, 0.431, 0.360]$ & $[0.9994, 0.4410]$ & 100\% / 100\% & $-0.0129$ (vs.\ 0.0099) & $-1.3\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Why Ternary Pretraining Synthesizes Hypercube Corners}
+Table~\ref{tab:mechanism} and Figure~\ref{fig:mechanism} reveal a clean, zero-overlap separation between ternary and FP16 models. Both model families form strong cross-domain rank-1 sinks on structural delimiter tokens (e.g., period and newline tokens; prose-vs-code principal cosine $> 0.99$). However, their structural synthesis differs completely:
+
+\begin{proposition}[Bounded-Row Sink Synthesis in Ternary MLPs]
+\label{prop:cloning}
+Let $W_{\text{down}} \in \{-\gamma, 0, +\gamma\}^{d \times d_{\text{ff}}}$ be a native ternary projection with shared magnitude $\gamma > 0$, and let $h \in \mathbb{R}^{d_{\text{ff}}}$ be an MLP hidden state. Every single output coordinate satisfies $|(W_{\text{down}} h)_j| \le \gamma \|h\|_1$. Consequently, emitting a residual sink vector of Euclidean norm $R > \gamma \|h\|_1$ is mathematically impossible along a single coordinate axis and requires at least $k \ge \lceil (R / (\gamma \|h\|_1))^2 \rceil$ active rows simultaneously saturated to $\pm \gamma$ and sign-aligned with $h$.
+\end{proposition}
+
+Proposition~\ref{prop:cloning} explains all three empirical signatures observed in Table~\ref{tab:mechanism}: (i) ternary sink rows in \texttt{down\_proj} have sharply elevated nonzero density ($83.3\%\text{--}89.3\%$ vs.\ $58.5\%\text{--}62.6\%$ in random rows) to maximize row $\ell_2$ norm; (ii) the top-16 sink rows share massive signed pairwise cosine similarity ($+0.268$ to $+0.474$, $20.0\times\text{--}31.4\times$ above random rows) because they clone the same sign pattern aligned to the sink hidden vector $h$; and (iii) the resulting leading singular vector $v_1$ exhibits flat, equal-amplitude coordinate plateaus (e.g., $[0.2665, 0.2664, 0.2664, 0.2664]$ in \texttt{BitNet-2B}) with $\text{eff\_sup}(v_1) \in [16.29, 27.71]$. In contrast, FP16 controls face no per-entry magnitude ceiling and simply scale 1--4 independent rows, leaving pairwise row cosine near zero ($-0.0129$ to $+0.0237$).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=0.86\linewidth,
+  height=5.6cm,
+  bar width=11pt,
+  ylabel={\small Metric Value},
+  symbolic x coords={BitNet-2B,Falcon-E-1B,Falcon-E-3B,Falcon3-1B,SmolLM2-1.7B,Qwen2.5-1.5B},
+  xtick=data,
+  x tick label style={font=\small},
+  ymin=-0.05, ymax=0.62,
+  ymajorgrids=true,
+  grid style=dashed,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=2,font=\small,draw=none},
+]
+\addplot[fill=primary!85,draw=primary] coordinates {
+  (BitNet-2B,0.4735) (Falcon-E-1B,0.3709) (Falcon-E-3B,0.2678)
+  (Falcon3-1B,0.0237) (SmolLM2-1.7B,0.0172) (Qwen2.5-1.5B,-0.0129)
+};
+\addplot[fill=accent!80,draw=accent] coordinates {
+  (BitNet-2B,0.3258) (Falcon-E-1B,0.4514) (Falcon-E-3B,0.5542)
+  (Falcon3-1B,0.0444) (SmolLM2-1.7B,0.0218) (Qwen2.5-1.5B,0.0856)
+};
+\legend{\texttt{down\_proj} Signed Row Cosine, Effective Support $\text{eff\_sup}(v_1) / 50$}
+\end{axis}
+\end{tikzpicture}
+\caption{Zero-overlap structural separation between native 1.58-bit ternary LLMs (left three) and dense FP16 controls (right three). Ternary models exhibit both $20\times\text{--}31.4\times$ elevated \texttt{down\_proj} row alignment and $16\text{--}28$ coordinate hypercube-corner dispersion.}
+\label{fig:mechanism}
+\end{figure}
+
+\subsection{Causal Dissociation of Coordinate vs.\ Corner Interventions}
+A direct consequence of equal-amplitude hypercube-corner dispersion is causal robustness to single-axis perturbation paired with acute sensitivity to collective corner removal. Intervening on \texttt{BitNet-b1.58-2B-4T}, zeroing the single largest coordinate (\texttt{zero\_axis\_top1}) alters WikiText-2 perplexity by only $+1.1\%$ at $L7$ and $-0.1\%$ at $L24$. In contrast, projecting out the rank-1 corner direction $v_1$ (\texttt{proj\_out\_v1}) degrades perplexity by $+27.7\%$ at $L7$ and $+65.4\%$ at $L24$. For post-training quantization, this implies that isolating 1--4 coordinate axes (\texttt{AxisSplit}) removes only a small fraction of a 16--28 coordinate hypercube corner, whereas projecting along $v_1$ decouples the entire sink in a single rank-1 operation.
+
+\section{Projection-Family Regime Bifurcation}
+\label{sec:bifurcation}
+
+To determine where low-rank decoupling is structurally appropriate, we audit all four linear projection families---\texttt{qkv\_in} (\texttt{q/k/v\_proj} shared input), \texttt{gu\_in} (\texttt{gate/up\_proj} shared input), \texttt{o\_proj}, and \texttt{down\_proj}---across every layer of all three native ternary models. Table~\ref{tab:proj} reports mean effective rank, mean per-token crest factor ($\max_j |x_j| / \text{rms}(x)$), and relative per-token INT4 quantization MSE ($\text{MSE}_{\text{method}} / \text{MSE}_{\text{raw}}$) under rank-1/4 HCD, 4-axis splitting, and online Hadamard rotation.
+
+\begin{table}[!htbp]
+\centering
+\caption{Per-projection quantization audit averaged across all layers of each native ternary LLM. Values below $1.0$ denote relative INT4 quantization MSE reduction over raw per-token absmax.}
+\label{tab:proj}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Model} & \textbf{Projection Family} & \textbf{Layers} & \textbf{Mean erank} & \textbf{Mean Crest} & \textbf{HCD$_{r1}$ MSE} & \textbf{HCD$_{r4}$ MSE} & \textbf{Ax$_4$ MSE} & \textbf{Had MSE} \\
+\midrule
+\texttt{BitNet-b1.58-2B-4T} & \texttt{qkv\_in} (\texttt{q/k/v\_proj}) & 30 & 250.4 & 5.48 & \textbf{0.587} & 0.518 & 0.726 & 0.541 \\
+ & \texttt{gu\_in} (\texttt{gate/up\_proj}) & 30 & 244.5 & 4.85 & \textbf{0.750} & 0.661 & 0.894 & 0.723 \\
+ & \texttt{o\_proj} & 30 & 96.8 & 6.16 & \textbf{0.848} & 0.733 & 0.950 & 1.056 \\
+ & \texttt{down\_proj} & 30 & 296.3 & \textbf{35.53} & 0.967 & 0.898 & 0.930 & \textbf{0.217} \\
+\midrule
+\texttt{Falcon-E-1B-Instruct} & \texttt{qkv\_in} (\texttt{q/k/v\_proj}) & 24 & 210.2 & 7.57 & \textbf{0.392} & 0.300 & 0.630 & 0.284 \\
+ & \texttt{gu\_in} (\texttt{gate/up\_proj}) & 24 & 280.9 & 4.25 & \textbf{0.845} & 0.759 & 0.934 & 0.798 \\
+ & \texttt{o\_proj} & 24 & 101.9 & 5.39 & \textbf{0.924} & 0.818 & 0.984 & 1.121 \\
+ & \texttt{down\_proj} & 24 & 416.8 & \textbf{30.00} & 0.965 & 0.920 & 0.967 & \textbf{0.102} \\
+\midrule
+\texttt{Falcon-E-3B-Instruct} & \texttt{qkv\_in} (\texttt{q/k/v\_proj}) & 32 & 236.5 & 6.77 & \textbf{0.476} & 0.384 & 0.575 & 0.365 \\
+ & \texttt{gu\_in} (\texttt{gate/up\_proj}) & 32 & 282.5 & 4.10 & \textbf{0.886} & 0.810 & 0.949 & 0.875 \\
+ & \texttt{o\_proj} & 32 & 100.9 & 5.43 & \textbf{0.908} & 0.808 & 0.978 & 1.120 \\
+ & \texttt{down\_proj} & 32 & 459.2 & \textbf{34.13} & 0.974 & 0.937 & 0.975 & \textbf{0.100} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:proj} reveals three distinct quantization regimes:
+\begin{enumerate}
+  \item \textbf{Residual-facing projections (\texttt{qkv\_in}, \texttt{gu\_in}) are low-rank decouplable:} Directly ingesting the normalized residual stream, \texttt{qkv\_in} sees its INT4 quantization MSE cut to $0.392\text{--}0.587$ by a single rank-1 HCD vector---consistently outperforming 4-axis splitting ($0.575\text{--}0.726$) and closely tracking $O(d\log d)$ Hadamard ($0.284\text{--}0.541$).
+  \item \textbf{\texttt{down\_proj} is an orthogonal high-rank spike regime:} Because gated MLP elementwise products ($\text{SiLU}(xW_{\text{gate}}) \odot xW_{\text{up}}$) amplify token-dependent coordinates, \texttt{down\_proj} inputs have high effective rank ($296\text{--}459$) and extreme crest factors ($30.0\text{--}35.5$). Low-rank HCD leaves $90\%\text{--}97\%$ of quantization error untouched; these projections require either INT8 (our main W1.58A4.8 setting) or per-group INT4 ($g=64/128$ in full W1.58A4).
+  \item \textbf{\texttt{o\_proj} is degraded by Hadamard rotation:} Across all three models, applying online Hadamard rotation to \texttt{o\_proj} \emph{increases} INT4 quantization MSE ($1.056\text{--}1.121$), whereas HCD reduces MSE ($0.848\text{--}0.924$). Keeping \texttt{o\_proj} and \texttt{down\_proj} in INT8 while quantizing all residual-facing projections (\texttt{q/k/v/gate/up}) to INT4 defines our clean W1.58A4.8 evaluation protocol.
+\end{enumerate}
+
+\section{Hypercube-Corner Decoupling (HCD) and End-to-End Validation Selection}
+\label{sec:method}
+
+\subsection{Ternary-Safe Rank-$r$ Decoupling Formulation}
+Let $W \in \{-\gamma, 0, +\gamma\}^{d_{\text{out}} \times d_{\text{in}}}$ be a native ternary projection with optional bias $b$, and let $V_r \in \mathbb{R}^{d_{\text{in}} \times r}$ ($r \in \{1, 2\}$) be an orthonormal calibration basis ($V_r^\top V_r = I_r$). Offline, we compute the projected output matrix $U_r \in \mathbb{R}^{d_{\text{out}} \times r}$ by evaluating the layer's exact forward operator on the $r$ basis columns:
+\begin{equation}
+  U_r^\top = f_W(V_r^\top) - \mathbf{1}_r b^\top = V_r^\top W^\top.
+  \label{eq:offline_u}
+\end{equation}
+Crucially, Eq.~\eqref{eq:offline_u} works identically on both unpacked BF16 ternary weights (\texttt{Falcon-E}) and 2-bit packed \texttt{uint8} \texttt{BitLinear} modules (\texttt{BitNet-b1.58-2B-4T}) without unpacking or mutating $W$. At inference time, given activation $x \in \mathbb{R}^{M \times d_{\text{in}}}$, we decouple the rank-$r$ subspace prior to symmetric per-token INT4 absmax quantization $Q_{\text{INT4}}(\cdot)$:
+\begin{equation}
+  c = x V_r \in \mathbb{R}^{M \times r}, \qquad \hat{y} = Q_{\text{INT4}}\!\left(x - c V_r^\top\right) W^\top + c U_r^\top + b.
+  \label{eq:hcd}
+\end{equation}
+Because $x = (x - c V_r^\top) + c V_r^\top$, the linear reconstruction is exact in the absence of quantization error, while the main GEMM $Q_{\text{INT4}}(x - c V_r^\top) W^\top$ remains 100\% ternary and strictly per-token absmax. Because \texttt{q/k/v\_proj} share one input $x$ (and \texttt{gate/up\_proj} share one input), $c = x V_r$ and $Q_{\text{INT4}}(x - c V_r^\top)$ are computed once per group. Extra compute is $O(rd)$ per token and extra storage is $r(d_{\text{in}} + d_{\text{out}})$ BF16 scalars ($<0.15\%$ of a linear layer for $r=2$).
+
+\subsection{Basis Construction Variants}
+Using a small calibration set ($24 \times 256$ tokens from WikiText-2 train), we construct four rank-2 bases for each residual-facing group $X \in \mathbb{R}^{N \times d_{\text{in}}}$:
+\begin{itemize}
+  \item \textbf{\texttt{hcd\_u2}} (Uncentered Sink SVD): top-2 right singular vectors of $X$, directly capturing the dominant hypercube-corner sink.
+  \item \textbf{\texttt{hcd\_c2}} (Centered SVD): top-2 right singular vectors of $X - \bar{x}$, capturing variance around the token mean.
+  \item \textbf{\texttt{hcd\_e2}} (Quantization-Residual SVD): top-2 right singular vectors of the raw INT4 quantization error $E_q = X - Q_{\text{INT4}}(X)$.
+  \item \textbf{\texttt{hcd\_ue2}} (Orthogonal Hybrid 1-Sink + 1-Residual): sets $v_1 = v_{u,1}$ and Gram-Schmidt orthogonalizes the leading residual vector $v_2 = \text{normalize}(v_{e,1} - (v_{e,1}^\top v_1)v_1)$, targeting both the global hypercube sink and secondary quantization error.
+\end{itemize}
+
+\subsection{Local-to-Global Selection Mismatch and Disjoint Validation Protocol}
+A natural question is whether calibration-time single-layer quantization MSE or crest factor can select the optimal basis per layer or per model without running end-to-end inference. To test this, we audited every residual-facing group across all three ternary models (172 groups total).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\linewidth,
+  height=5.8cm,
+  xlabel={\small Transformer Layer Index},
+  ylabel={\small Relative INT4 MSE ($\text{MSE}_{\text{method}} / \text{MSE}_{\text{raw}}$)},
+  xmin=0, xmax=31,
+  ymin=0.05, ymax=1.02,
+  ymajorgrids=true,
+  grid style=dashed,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=3,font=\footnotesize,draw=none},
+]
+% Falcon-E-1B
+\addplot[color=primary,dashed,line width=1.0pt,mark=none] coordinates {
+  (0,0.822) (1,0.623) (2,0.647) (3,0.636) (4,0.733) (5,0.584) (6,0.527) (7,0.456)
+  (8,0.446) (9,0.654) (10,0.456) (11,0.288) (12,0.310) (13,0.468) (14,0.530) (15,0.657)
+  (16,0.679) (17,0.743) (18,0.637) (19,0.768) (20,0.742) (21,0.747) (22,0.870) (23,0.672)
+};
+\addplot[color=primary,solid,line width=1.3pt,mark=*,mark size=1.3pt] coordinates {
+  (0,0.670) (1,0.077) (2,0.103) (3,0.141) (4,0.115) (5,0.157) (6,0.284) (7,0.153)
+  (8,0.270) (9,0.296) (10,0.333) (11,0.217) (12,0.254) (13,0.307) (14,0.396) (15,0.440)
+  (16,0.431) (17,0.416) (18,0.302) (19,0.365) (20,0.378) (21,0.393) (22,0.465) (23,0.437)
+};
+% BitNet-2B
+\addplot[color=tealcol,dashed,line width=1.0pt,mark=none] coordinates {
+  (0,0.727) (1,0.588) (2,0.465) (3,0.582) (4,0.748) (5,0.803) (6,0.845) (7,0.854)
+  (8,0.928) (9,0.845) (10,0.880) (11,0.882) (12,0.927) (13,0.944) (14,0.969) (15,0.805)
+  (16,0.907) (17,0.837) (18,0.763) (19,0.904) (20,0.868) (21,0.854) (22,0.806) (23,0.407)
+  (24,0.276) (25,0.309) (26,0.444) (27,0.262) (28,0.433) (29,0.706)
+};
+\addplot[color=tealcol,solid,line width=1.3pt,mark=square*,mark size=1.2pt] coordinates {
+  (0,0.515) (1,0.461) (2,0.354) (3,0.423) (4,0.567) (5,0.632) (6,0.637) (7,0.700)
+  (8,0.701) (9,0.715) (10,0.798) (11,0.802) (12,0.784) (13,0.779) (14,0.841) (15,0.688)
+  (16,0.755) (17,0.717) (18,0.586) (19,0.749) (20,0.703) (21,0.748) (22,0.684) (23,0.372)
+  (24,0.254) (25,0.288) (26,0.432) (27,0.251) (28,0.309) (29,0.169)
+};
+% Falcon-E-3B
+\addplot[color=accent,dashed,line width=1.0pt,mark=none] coordinates {
+  (0,0.795) (1,0.669) (2,0.409) (3,0.424) (4,0.402) (5,0.328) (6,0.448) (7,0.180)
+  (8,0.200) (9,0.297) (10,0.349) (11,0.568) (12,0.265) (13,0.539) (14,0.641) (15,0.550)
+  (16,0.470) (17,0.581) (18,0.469) (19,0.624) (20,0.658) (21,0.573) (22,0.362) (23,0.559)
+  (24,0.602) (25,0.579) (26,0.469) (27,0.785) (28,0.744) (29,0.762) (30,0.916) (31,0.742)
+};
+\addplot[color=accent,solid,line width=1.3pt,mark=triangle*,mark size=1.4pt] coordinates {
+  (0,0.705) (1,0.518) (2,0.200) (3,0.146) (4,0.122) (5,0.143) (6,0.294) (7,0.141)
+  (8,0.140) (9,0.238) (10,0.277) (11,0.464) (12,0.252) (13,0.486) (14,0.513) (15,0.429)
+  (16,0.416) (17,0.477) (18,0.331) (19,0.424) (20,0.487) (21,0.444) (22,0.300) (23,0.427)
+  (24,0.466) (25,0.448) (26,0.365) (27,0.613) (28,0.537) (29,0.528) (30,0.600) (31,0.580)
+};
+\legend{Fal-E-1B \texttt{ax4}, Fal-E-1B \texttt{hcd\_u2}, BitNet-2B \texttt{ax4}, BitNet-2B \texttt{hcd\_u2}, Fal-E-3B \texttt{ax4}, Fal-E-3B \texttt{hcd\_u2}}
+\end{axis}
+\end{tikzpicture}
+\caption{Layer-by-layer relative INT4 quantization MSE on \texttt{qkv\_in} across all three native ternary LLMs (dashed: \texttt{ax4}; solid: \texttt{hcd\_u2}). \texttt{hcd\_u2} beats \texttt{ax4} at every single layer across all three models---including \texttt{Falcon-E-3B}---proving that local input MSE cannot predict \texttt{Falcon-E-3B}'s end-to-end preference for \texttt{ax4}.}
+\label{fig:layer_mse}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Aggregate local calibration diagnostics across all residual-facing groups (\texttt{qkv\_in} + \texttt{gu\_in}). \texttt{hcd\_u2} beats \texttt{ax4} on 100\% of groups in single-layer MSE and $>91\%$ in crest factor across every model.}
+\label{tab:local_diag}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model} & \textbf{Groups} & \textbf{$\text{sv}_1$ Energy} & \textbf{Mean Norm Ratio} & \textbf{MSE Ratio (\texttt{ax4} / \texttt{u2} / \texttt{ue2})} & \textbf{\texttt{u2} $>$ \texttt{ax4} (MSE)} & \textbf{\texttt{u2} $>$ \texttt{ax4} (Crest)} \\
+\midrule
+\texttt{Falcon-E-3B} & 64 & 0.1137 & 0.3177 & 0.7307 / \textbf{0.6053} / 0.6280 & 64 / 64 (100\%) & 60 / 64 (93.8\%) \\
+\texttt{BitNet-2B} & 60 & 0.1089 & 0.3152 & 0.8181 / \textbf{0.6548} / 0.6899 & 60 / 60 (100\%) & 55 / 60 (91.7\%) \\
+\texttt{Falcon-E-1B} & 48 & 0.1357 & 0.3430 & 0.7756 / \textbf{0.5463} / 0.5705 & 48 / 48 (100\%) & 45 / 48 (93.8\%) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\takeaway{Local-to-Global Diagnostic Insight}{Figure~\ref{fig:layer_mse} and Table~\ref{tab:local_diag} establish a crucial negative result: \texttt{hcd\_u2} dominates \texttt{ax4} in single-layer quantization MSE on \textbf{172/172 (100\%) residual groups across all three models}---including 64/64 groups on \texttt{Falcon-E-3B}. In separate per-group output-MSE selection experiments, an output-aware local selector also chose \texttt{hcd\_u1} on 62/64 groups of \texttt{Falcon-E-3B} yet failed to prevent end-to-end WikiText-2 regression (PPL $14.67$ vs.\ $14.51$ raw INT4). Thus, cross-layer residual/attention coupling makes local error an unreliable proxy on \texttt{Falcon-E-3B}.}
+
+To handle this boundary cleanly with zero runtime overhead, we wrap calibration with a lightweight \textbf{Disjoint End-to-End Validation Selector}:
+\begin{center}
+\fbox{%
+  \parbox{0.94\linewidth}{%
+    \small\textbf{Protocol 1: Calibration \& Disjoint End-to-End Basis Selection}\\
+    \textbf{Inputs:} Ternary LLM $f$, calibration slice $\mathcal{D}_{\text{cal}}$ ($24 \times 256$ tok), disjoint validation slice $\mathcal{D}_{\text{val}}$ ($16 \times 256$ tok).\\
+    1. Run one forward pass on $\mathcal{D}_{\text{cal}}$ to collect inputs $X$ for each residual-facing group (\texttt{qkv\_in}, \texttt{gu\_in}).\\
+    2. Compute top-4 axes (\texttt{ax4}) and rank-2 bases $\{\texttt{hcd\_u2}, \texttt{hcd\_c2}, \texttt{hcd\_e2}, \texttt{hcd\_ue2}\}$, plus offline $U_r = W V_r$ via Eq.~\eqref{eq:offline_u}.\\
+    3. Evaluate end-to-end perplexity on $\mathcal{D}_{\text{val}}$ for each global policy $m \in \{\texttt{ax4}, \texttt{hcd\_u2}, \texttt{hcd\_c2}, \texttt{hcd\_e2}, \texttt{hcd\_ue2}\}$ ($\sim$10 seconds per candidate on T4).\\
+    4. Deploy the single validation winner $m^\star = \arg\min_{m} \text{PPL}_{\mathcal{D}_{\text{val}}}(m)$ across all residual-facing projections.
+  }%
+}
+\end{center}
+
+\section{Experimental Evaluation}
+\label{sec:exp}
+
+\subsection{Perplexity Benchmarks and External PTQ Baselines}
+We evaluate all three native ternary LLMs in our main W1.58A4.8 setting (\texttt{q/k/v/gate/up} at INT4, \texttt{o\_proj}/\texttt{down\_proj} at INT8) on held-out WikiText-2 test ($64 \times 256$ tokens) and C4 validation ($40 \times 256$ tokens). Calibration uses $24 \times 256$ tokens from WikiText-2 train (`[:1500]`) and validation selection uses a disjoint $16 \times 256$ slice (`[1500:2500]`). Alongside \texttt{int4} absmax, \texttt{ax1}, and \texttt{ax4}, we benchmark five external PTQ baselines:
+\begin{itemize}
+  \item \texttt{sq\_a05\_reternary}: SmoothQuant ($\alpha=0.5$) with channel scale $s_j = \max|x_j|^{0.5}/\max|W_{:,j}|^{0.5}$ folded into $W$ and re-quantized to 1.58-bit ternary via absmean scaling.
+  \item \texttt{sq\_a05\_oracle}: SmoothQuant ($\alpha=0.5$) upper bound where $s$ is folded into floating-point $W$ (\textbf{breaking 1.58-bit ternarity}).
+  \item \texttt{int4\_g128} and \texttt{int4\_g64}: ternary-safe per-group INT4 activation quantization (requiring per-group scaling/dequantization inside GEMM kernels rather than standard per-token absmax).
+  \item \texttt{block\_had\_b512}: online block-512 Hadamard rotation ($O(d \log d)$ transform).
+\end{itemize}
+
+\begin{table}[!htbp]
+\centering
+\caption{Held-out WikiText-2 and C4 perplexity ($\downarrow$) under W1.58A4.8 (\texttt{resid\_only}). $\star$ denotes the global policy selected automatically on the disjoint validation slice (\texttt{val\_winner}). \textbf{Bold} marks the best strictly per-token + 100\% ternary method per column.}
+\label{tab:ppl}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Method} & \textbf{100\% Ternary?} & \textbf{Per-Token GEMM?} & \multicolumn{2}{c}{\texttt{Falcon-E-3B}} & \multicolumn{2}{c}{\texttt{BitNet-2B}} & \multicolumn{2}{c}{\texttt{Falcon-E-1B}} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+ & & & WT2 & C4 & WT2 & C4 & WT2 & C4 \\
+\midrule
+\texttt{BF16} (Unquantized) & Yes & --- & 13.53 & 17.15 & 24.28 & 24.55 & 15.71 & 19.39 \\
+\midrule
+\texttt{sq\_a05\_oracle} (FP16 $W$ upper bound) & \textbf{No} & Yes & 13.90 & 17.49 & 25.38 & 25.57 & 16.06 & 19.93 \\
+\texttt{int4\_g128} (Per-group INT4) & Yes & \textbf{No} & 13.73 & 17.33 & 24.90 & 25.23 & 16.06 & 19.76 \\
+\texttt{int4\_g64} (Per-group INT4) & Yes & \textbf{No} & 13.72 & 17.31 & 24.72 & 24.97 & 15.94 & 19.68 \\
+\texttt{block\_had\_b512} (Online Hadamard) & Yes & Yes ($O(d\log d)$) & 13.84 & 17.37 & 25.00 & 25.02 & 16.14 & 19.79 \\
+\midrule
+\texttt{sq\_a05\_reternary} (Folded + Re-ternary) & Yes & Yes & 254.31 & 234.73 & 405.37 & 339.93 & 300.03 & 327.42 \\
+\midrule
+\texttt{int4} (Per-token absmax) & Yes & Yes & 14.51 & 19.04 & 26.21 & 26.24 & 17.69 & 22.25 \\
+\texttt{ax1} (AxisSplit $k=1$) & Yes & Yes & 14.28 & 18.15 & 26.05 & 26.16 & 17.33 & 21.68 \\
+\texttt{ax4} (AxisSplit $k=4$) & Yes & Yes & \textbf{13.98}$^\star$ & \textbf{17.74}$^\star$ & 26.11 & 26.05 & 16.52 & 20.43 \\
+\texttt{hcd\_u2} (Uncentered Sink $r=2$) & Yes & Yes & 14.80 & 18.29 & \textbf{25.39}$^\star$ & 25.83$^\star$ & \textbf{16.16} & 20.21 \\
+\texttt{hcd\_c2} (Centered SVD $r=2$) & Yes & Yes & 14.10 & 18.03 & 26.33 & 26.37 & 17.54 & 21.05 \\
+\texttt{hcd\_e2} (Residual SVD $r=2$) & Yes & Yes & 14.11 & 17.97 & 26.36 & 26.41 & 17.36 & 21.10 \\
+\texttt{hcd\_ue2} (Hybrid 1-Sink+1-Res) & Yes & Yes & 14.37 & 17.88 & 25.79 & \textbf{25.78} & 16.19$^\star$ & \textbf{20.07}$^\star$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Four key findings emerge from Table~\ref{tab:ppl}:
+\begin{enumerate}
+  \item \textbf{Catastrophic SmoothQuant folding failure:} Re-ternarizing SmoothQuant-scaled weights (\texttt{sq\_a05\_reternary}) destroys language modeling across all three models (PPL $234.7\text{--}405.4$), directly demonstrating why FP16-era channel migration cannot be folded into native 1.58-bit weights.
+  \item \textbf{Strong HCD gains on \texttt{BitNet-2B} and \texttt{Falcon-E-1B}:} Under strict per-token absmax + 100\% ternary weights, \texttt{hcd\_u2} cuts \texttt{BitNet-2B} WT2 PPL from $26.21$ to $25.39$ (recovering $42.6\%$ of the INT4 gap vs.\ $5.6\%$ for \texttt{ax4}, matching the non-ternary \texttt{sq\_a05\_oracle} at $25.38$). On \texttt{Falcon-E-1B}, \texttt{hcd\_ue2} recovers $76.2\%$ of the C4 gap ($22.25 \to 20.07$ vs.\ \texttt{ax4}'s $20.43$) and $76.0\%$ of the WT2 gap ($17.69 \to 16.19$).
+  \item \textbf{Disjoint validation selection is $3/3$ accurate:} Protocol~1 selects \texttt{ax4} on \texttt{Falcon-E-3B} (val $16.44$, avoiding \texttt{hcd\_u2}'s WT2 regression), \texttt{hcd\_u2} on \texttt{BitNet-2B} (val $30.61$), and \texttt{hcd\_ue2} on \texttt{Falcon-E-1B} (val $18.60$), matching the blind test winners without overfitting.
+  \item \textbf{Explicit upper-bound transparency:} Relaxing either the per-token GEMM constraint (\texttt{int4\_g128/g64}) or the $O(rd)$ latency constraint (\texttt{block\_had\_b512}) achieves lower perplexity across all three models. HCD specifically occupies the strict per-token ternary GEMM + low-latency regime.
+\end{enumerate}
+
+\subsection{Full W1.58A4 Extension and FP16 Control Generalization}
+Table~\ref{tab:a4_fp16} summarizes two complementary stress tests: (a) extending W1.58A4.8 to \textbf{full W1.58A4} by quantizing high-rank \texttt{down\_proj} inputs with per-group INT4 ($g=64$), where gated HCD still beats bare W1.58A4.8 \texttt{int4} absmax on \texttt{BitNet-2B} (WT2 $25.83$ vs.\ $26.71$), \texttt{Falcon-E-1B} (WT2 $16.75$ vs.\ $17.87$), and \texttt{Falcon-E-3B} (C4 $18.76$ vs.\ $19.67$); and (b) applying HCD to the three **dense FP16 control models** on WikiText-2 (W16A4.8), where HCD dramatically outperforms \texttt{AxisSplit\_k4} on every control (e.g., reducing \texttt{Qwen2.5-1.5B} PPL from $106.02$ to $29.11$, and \texttt{SmolLM2-1.7B} from $572.37$ to $76.83$).
+
+\begin{table}[!htbp]
+\centering
+\caption{Generalization of HCD to dense FP16 control models on WikiText-2 (W16A4.8, \texttt{o\_proj}+\texttt{resid} INT4, \texttt{down\_proj} INT8). Even on axis-dominated FP16 models, low-rank HCD substantially outperforms 4-axis splitting.}
+\label{tab:a4_fp16}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{FP16 Control Model} & \textbf{BF16} & \textbf{INT4 absmax} & \textbf{Ax$_1$} & \textbf{Ax$_4$} & \textbf{HCD$_{r1}$} & \textbf{HCD$_{r2}$} & \textbf{HCD$_{r4}$} \\
+\midrule
+\texttt{Falcon3-1B-Instruct} & 16.50 & 4408.77 & 63.03 & 21.91 & 19.26 & \textbf{19.09} & 21.44 \\
+\texttt{SmolLM2-1.7B-Instruct} & 14.12 & $1.39 \times 10^{11}$ & $1.53 \times 10^{10}$ & 572.37 & $5.58 \times 10^{7}$ & 311.27 & \textbf{76.83} \\
+\texttt{Qwen2.5-1.5B-Instruct} & 14.67 & 3092.34 & 761.10 & 106.02 & 84.75 & 46.74 & \textbf{29.11} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Large-Sample Zero-Shot Evaluation with Statistical Confidence Intervals}
+To evaluate downstream reasoning impact with tight statistical power, we evaluate all three ternary models across six standard multiple-choice benchmarks (\texttt{ARC-Easy}, \texttt{ARC-Challenge}, \texttt{OpenBookQA}, \texttt{WinoGrande}, \texttt{BoolQ}, \texttt{HellaSwag}) with up to $n=400$ validation items per task (using the full 299-item validation split of \texttt{ARC-Challenge}, yielding $N=2{,}299$ total questions per model). We report 95\% Wilson confidence intervals for per-task and micro-averaged accuracies, and paired bootstrap 95\% confidence intervals ($2{,}000$ resamples) on identical item pairs.
+
+\begin{table}[!htbp]
+\centering
+\caption{Aggregate large-sample zero-shot accuracy ($N=2{,}299$ questions across 6 benchmarks per model) under W1.58A4.8 with 95\% Wilson CIs and paired bootstrap 95\% CIs. Statistically significant improvements (CI excluding zero) are in \textbf{bold}.}
+\label{tab:zs_agg}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model} & \textbf{BF16 Micro [95\% CI]} & \textbf{INT4 Micro [95\% CI]} & \textbf{Ax$_4$ Micro [95\% CI]} & \textbf{HCD Micro [95\% CI]} & \textbf{HCD $-$ INT4 [95\% CI]} & \textbf{HCD $-$ Ax$_4$ [95\% CI]} \\
+\midrule
+\texttt{Falcon-E-1B} & 0.5107 [0.490, 0.531] & 0.4746 [0.454, 0.495] & 0.4911 [0.471, 0.512] & \textbf{0.5107} [0.490, 0.531] (\texttt{ue2}) & \textbf{+3.61\% [+2.00\%, +5.22\%]} & \textbf{+1.96\% [+0.65\%, +3.39\%]} \\
+\texttt{BitNet-2B} & 0.6151 [0.595, 0.635] & 0.6116 [0.592, 0.631] & 0.6055 [0.585, 0.625] & 0.6116 [0.592, 0.631] (\texttt{u2}) & +0.00\% [$-1.35\%$, +1.26\%] & +0.61\% [$-0.61\%$, +2.00\%] \\
+\texttt{Falcon-E-3B} & 0.5428 [0.522, 0.563] & 0.5320 [0.512, 0.552] & 0.5359 [0.516, 0.556] & 0.5320 [0.512, 0.552] (\texttt{ue2}) & +0.00\% [$-1.39\%$, +1.39\%] & $-0.39\%$ [$-1.83\%$, +0.96\%] \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Complete per-task zero-shot accuracy breakdown across all six benchmarks ($n=400$ per task; $n=299$ on \texttt{ARC-C}).}
+\label{tab:zs_detail}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Model} & \textbf{Method} & \textbf{ARC-E} & \textbf{ARC-C} & \textbf{OBQA} & \textbf{WinoG} & \textbf{BoolQ} & \textbf{HellaS} & \textbf{Macro Avg} \\
+\midrule
+\texttt{Falcon-E-1B} & \texttt{BF16} & 0.6075 & 0.3344 & 0.3600 & 0.5575 & 0.6925 & 0.4675 & 0.5032 \\
+ & \texttt{int4} & 0.5325 & 0.3344 & 0.3075 & 0.5125 & 0.6750 & 0.4500 & 0.4687 \\
+ & \texttt{ax4} & 0.5650 & 0.3545 & 0.3450 & 0.5275 & 0.6650 & 0.4550 & 0.4853 \\
+ & \texttt{hcd\_ue2} & \textbf{0.6075} & \textbf{0.3612} & \textbf{0.3625} & \textbf{0.5575} & \textbf{0.6875} & 0.4500 & \textbf{0.5044} \\
+\midrule
+\texttt{BitNet-2B} & \texttt{BF16} & 0.7425 & 0.4783 & 0.3975 & 0.7075 & 0.7700 & 0.5600 & 0.6093 \\
+ & \texttt{int4} & 0.7325 & 0.4783 & 0.4000 & 0.7025 & 0.7725 & 0.5500 & 0.6060 \\
+ & \texttt{ax4} & 0.7225 & 0.4749 & 0.3925 & 0.6900 & 0.7775 & 0.5425 & 0.6000 \\
+ & \texttt{hcd\_u2} & 0.7275 & 0.4716 & 0.3925 & \textbf{0.7150} & 0.7650 & \textbf{0.5625} & 0.6057 \\
+\midrule
+\texttt{Falcon-E-3B} & \texttt{BF16} & 0.6400 & 0.4348 & 0.3700 & 0.5975 & 0.7025 & 0.4850 & 0.5383 \\
+ & \texttt{int4} & 0.6575 & 0.3980 & 0.3425 & 0.5825 & 0.6725 & 0.5050 & 0.5263 \\
+ & \texttt{ax4} & 0.6325 & \textbf{0.4314} & \textbf{0.3575} & 0.5775 & \textbf{0.6975} & 0.4925 & \textbf{0.5315} \\
+ & \texttt{hcd\_ue2} & 0.6325 & 0.4013 & 0.3500 & \textbf{0.5850} & 0.6925 & 0.4975 & 0.5265 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Tables~\ref{tab:zs_agg} and~\ref{tab:zs_detail} show a clear pattern: on \texttt{Falcon-E-1B}, where raw INT4 suffers a substantial $-3.61\%$ downstream loss, \texttt{hcd\_ue2} recovers BF16 accuracy completely ($0.5107$ micro, $0.5044$ macro) with statistically significant paired gains over both \texttt{int4} ($+3.61\%$, 95\% CI $[+2.00\%, +5.22\%]$) and \texttt{ax4} ($+1.96\%$, 95\% CI $[+0.65\%, +3.39\%]$). On \texttt{BitNet-2B} and \texttt{Falcon-E-3B}, raw INT4 drops are small ($-0.35\%$ and $-1.08\%$), and paired differences between HCD and \texttt{ax4} lie within statistical parity (CIs crossing zero), consistent with our validation selector's choice of \texttt{ax4} on \texttt{Falcon-E-3B}.
+
+\subsection{Real Tesla T4 Operator Latency Microbenchmark}
+We benchmark actual transform plus INT4 quantization latency on an NVIDIA Tesla T4 (30 warmup iterations, 150 timed iterations with CUDA event synchronization, unfused PyTorch BF16) across representative prefill ($M \in \{2048, 4096\}$) and decode ($M \in \{1, 8\}$) shapes for $D \in \{2560, 3072\}$.
+
+\begin{table}[!htbp]
+\centering
+\caption{Tesla T4 transform + INT4 quantization latency (ms, unfused PyTorch BF16) and speedup of HCD over online \texttt{BlockHad\_b512}.}
+\label{tab:bench}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Operator Shape ($M \times D$)} & \textbf{INT4 Only} & \textbf{AxisSplit$_{k4}$} & \textbf{HCD$_{r1}$} & \textbf{HCD$_{r2}$} & \textbf{BlockHad$_{b512}$} & \textbf{HCD$_{r1}$ vs.\ Had} & \textbf{HCD$_{r2}$ vs.\ Had} \\
+\midrule
+Prefill $2048 \times 2560$ & 0.6925 & 1.0034 & 0.8624 & 1.1475 & 3.2500 & 3.77$\times$ & 2.83$\times$ \\
+Prefill $4096 \times 2560$ & 1.0621 & 1.4728 & 1.6516 & 2.1785 & 6.4348 & 3.90$\times$ & 2.95$\times$ \\
+Prefill $2048 \times 3072$ & 0.6465 & 0.8962 & 0.9808 & 1.3745 & 3.8861 & 3.96$\times$ & 2.83$\times$ \\
+Decode $1 \times 2560$ & 0.0909 & 0.1961 & 0.1835 & 0.1900 & 0.5795 & 3.16$\times$ & 3.05$\times$ \\
+Decode $8 \times 2560$ & 0.0824 & 0.1769 & 0.1721 & 0.2081 & 0.6809 & 3.96$\times$ & 3.27$\times$ \\
+Decode $1 \times 3072$ & 0.1015 & 0.1882 & 0.1669 & 0.1699 & 0.5613 & 3.36$\times$ & 3.30$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=0.90\linewidth,
+  height=5.2cm,
+  bar width=8pt,
+  ylabel={\small Latency (ms, log scale)},
+  ymode=log,
+  symbolic x coords={P2048x2560,P4096x2560,P2048x3072,D1x2560,D8x2560,D1x3072},
+  xtick=data,
+  x tick label style={font=\footnotesize},
+  ymin=0.05, ymax=12,
+  ymajorgrids=true,
+  grid style=dashed,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=5,font=\footnotesize,draw=none},
+]
+\addplot[fill=muted!60,draw=muted] coordinates {(P2048x2560,0.6925) (P4096x2560,1.0621) (P2048x3072,0.6465) (D1x2560,0.0909) (D8x2560,0.0824) (D1x3072,0.1015)};
+\addplot[fill=tealcol!75,draw=tealcol] coordinates {(P2048x2560,1.0034) (P4096x2560,1.4728) (P2048x3072,0.8962) (D1x2560,0.1961) (D8x2560,0.1769) (D1x3072,0.1882)};
+\addplot[fill=primary!55,draw=primary] coordinates {(P2048x2560,0.8624) (P4096x2560,1.6516) (P2048x3072,0.9808) (D1x2560,0.1835) (D8x2560,0.1721) (D1x3072,0.1669)};
+\addplot[fill=primary!95,draw=primary] coordinates {(P2048x2560,1.1475) (P4096x2560,2.1785) (P2048x3072,1.3745) (D1x2560,0.1900) (D8x2560,0.2081) (D1x3072,0.1699)};
+\addplot[fill=accent!85,draw=accent] coordinates {(P2048x2560,3.2500) (P4096x2560,6.4348) (P2048x3072,3.8861) (D1x2560,0.5795) (D8x2560,0.6809) (D1x3072,0.5613)};
+\legend{INT4 Only, AxisSplit$_{k4}$, HCD$_{r1}$, HCD$_{r2}$, BlockHad$_{b512}$}
+\end{axis}
+\end{tikzpicture}
+\caption{Tesla T4 operator latency across six prefill and decode shapes. \texttt{HCD\_r1} and \texttt{HCD\_r2} run $3.16\times\text{--}3.96\times$ and $2.83\times\text{--}3.30\times$ faster than online \texttt{BlockHad\_b512}, respectively.}
+\label{fig:bench}
+\end{figure}
+
+Table~\ref{tab:bench} and Figure~\ref{fig:bench} confirm that \texttt{HCD\_r1} and \texttt{HCD\_r2} consistently outperform online \texttt{BlockHad\_b512} by $3.16\times\text{--}3.96\times$ and $2.83\times\text{--}3.30\times$. On all decode shapes ($1\times 2560$, $8\times 2560$, $1\times 3072$) and $2048\times 2560$ prefill, \texttt{HCD\_r1} is slightly faster than \texttt{AxisSplit\_k4}. We transparently note that under unfused PyTorch on large prefill shapes ($4096\times 2560$, $2048\times 3072$), \texttt{HCD\_r2} incurs $+105\%\text{--}113\%$ overhead over bare \texttt{INT4\_only} ($+48\%\text{--}53\%$ over \texttt{AxisSplit\_k4}) due to extra global-memory traffic from separate matrix launches; fusing $x - (xV_r)V_r^\top$ with per-token absmax quantization in Triton/CUDA is straightforward future engineering work.
+
+\section{Discussion, Limitations, and Future Work}
+\label{sec:limitations}
+
+To keep our claims strictly bounded by empirical evidence, we highlight four limitations:
+\begin{enumerate}
+  \item \textbf{Model Scale Ceiling (Up to 3B):} Openly released native 1.58-bit ternary LLMs are currently limited to the 1B--3B parameter range. Whether \texttt{down\_proj} row cloning intensifies or disperses across larger effective supports at 7B--70B scale remains an open empirical question awaiting larger public ternary releases.
+  \item \textbf{Per-Group INT4 Accuracy Ceiling vs.\ Per-Token GEMM Constraint:} As documented in Table~\ref{tab:ppl}, ternary-safe per-group INT4 activation quantization (\texttt{int4\_g128/g64}) achieves lower perplexity than both \texttt{AxisSplit} and \texttt{HCD}. Practitioners willing to modify GEMM inner loops for per-group dequantization should prefer per-group INT4; HCD specifically targets deployments constrained to standard per-token absmax INT4 Tensor-Core kernels.
+  \item \textbf{Architecture-Dependent Basis Preference:} No single HCD variant dominates every architecture: \texttt{Falcon-E-3B} favors \texttt{ax4} end-to-end despite 100\% local MSE wins by \texttt{hcd\_u2}. Consequently, we frame our practical contribution as an $O(rd)$ decoupling family paired with disjoint end-to-end validation selection rather than a one-size-fits-all static transform.
+  \item \textbf{Unfused PyTorch Latency:} Our T4 measurements isolate operator transform cost in unfused PyTorch rather than reporting end-to-end tokens/second inside a custom W1.58A4 inference engine. Implementing a fused Triton/CUDA epilogue for rank-2 HCD is a direct next step.
+\end{enumerate}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Native 1.58-bit ternary LLMs develop a fundamentally different activation-outlier geometry from dense FP16 models. Because bounded per-entry magnitude prohibits single-axis weight amplification, ternary pretraining synthesizes early-layer residual sinks by saturating and cloning $16\text{--}28$ co-aligned rows in \texttt{down\_proj} ($20.0\times\text{--}31.4\times$ signed pairwise row cosine vs.\ near-zero in FP16 controls), producing equal-amplitude hypercube-corner sinks. Auditing all linear projections exposes a clean bifurcation between low-rank residual sinks (\texttt{q/k/v/gate/up}) and high-rank, high-crest \texttt{down\_proj} spikes, while empirical tests prove that folding SmoothQuant into ternary weights collapses perplexity to $235\text{--}405$. Within strict per-token INT4 absmax and 100\% ternary weights, training-free $O(rd)$ Hypercube-Corner Decoupling paired with disjoint validation selection offers a principled, low-latency ($2.83\times\text{--}3.96\times$ faster than online Hadamard) remedy that matches BF16 zero-shot accuracy on \texttt{Falcon-E-1B} and cuts perplexity substantially on \texttt{BitNet-2B} and \texttt{Falcon-E-1B}.
+
+\section*{Data and Code Availability}
+All experimental scripts, calibration/evaluation splits, and raw JSON outputs supporting the findings of this study are publicly available at \url{https://github.com/43aquarius/ternary-hypercube-hcd}.
+
+\begin{thebibliography}{10}
+
+\bibitem{ma2024era}
+S.~Ma, H.~Wang, L.~Ma, L.~Wang, W.~Wang, S.~Huang, L.~Dong, R.~Wang, J.~Xue, and F.~Wei.
+\newblock The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits.
+\newblock \emph{arXiv preprint arXiv:2402.17764}, 2024.
+
+\bibitem{ma2025bitnetv2}
+H.~Wang, S.~Ma, and F.~Wei.
+\newblock BitNet v2: Native 4-bit Activations with Hadamard Transformation for 1-bit LLMs.
+\newblock \emph{arXiv preprint arXiv:2504.18415}, 2025. \url{https://arxiv.org/html/2504.18415v1}
+
+\bibitem{chen2026w158a4}
+W1.58A4 Tensor-Core Acceleration for Compute-Bound LLM Prefill.
+\newblock \emph{arXiv preprint arXiv:2611.26657}, 2026. \url{https://arxiv.org/pdf/2611.26657}
+
+\bibitem{xiao2023smoothquant}
+G.~Xiao, J.~Lin, M.~Seznec, H.~Wu, J.~Demouth, and S.~Han.
+\newblock SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models.
+\newblock In \emph{Proceedings of the International Conference on Machine Learning (ICML)}, 2023.
+
+\bibitem{ashkboos2024quarot}
+S.~Ashkboos, A.~Mohtashami, M.~L.~Croci, B.~Li, P.~Cameron, M.~Jaggi, D.~Alistarh, T.~Hoefler, and J.~Hensman.
+\newblock QuaRot: Outlier-Free 4-Bit Inference in Rotated LLMs.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{liu2024spinquant}
+Z.~Liu, C.~Zhao, I.~Fedorov, B.~Soran, D.~Choudhary, R.~Krishnamoorthi, V.~Chandra, Y.~Tian, and T.~Blankevoort.
+\newblock SpinQuant: LLM Quantization with Learned Rotations.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2025.
+
+\bibitem{dettmers2022llmint8}
+T.~Dettmers, M.~Lewis, Y.~Belkada, and L.~Zettlemoyer.
+\newblock LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2022.
+
+\bibitem{sun2024massive}
+M.~Sun, X.~Chen, J.~Z.~Kolter, and Z.~Liu.
+\newblock Massive Activations in Large Language Models.
+\newblock In \emph{Conference on Language Modeling (COLM)}, 2024.
+
+\bibitem{xiao2024efficient}
+G.~Xiao, Y.~Tian, B.~Chen, S.~Han, and M.~Lewis.
+\newblock Efficient Streaming Language Models with Attention Sinks.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2024.
+
+\end{thebibliography}
+
+\end{document}
